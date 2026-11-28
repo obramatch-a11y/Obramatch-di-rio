@@ -131,15 +131,15 @@ export async function listarAvisosDaCentral(empresaId: string, obraId: string, s
   return todos;
 }
 
-async function escreverCentral(corpo: Record<string, unknown>): Promise<{ rdo?: { id: string; status?: string; latestVersion?: number }; message?: MensagemChatRdo }> {
+async function escreverCentral(corpo: Record<string, unknown>): Promise<{ rdo?: { id: string; status?: string; latestVersion?: number }; message?: MensagemChatObra }> {
   const token = await idToken();
   const r = await fetch('/api/obras/dispatcher?scope=central', {
     method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(corpo), cache: 'no-store',
   });
-  const resposta = await r.json().catch(() => null) as { message?: string | MensagemChatRdo; rdo?: { id: string } } | null;
+  const resposta = await r.json().catch(() => null) as { message?: string | MensagemChatObra; rdo?: { id: string } } | null;
   if (!r.ok) throw new Error((typeof resposta?.message === 'string' ? resposta.message : '') || `A Central recusou a operação (código ${r.status}).`);
-  return (resposta ?? {}) as { rdo?: { id: string; status?: string; latestVersion?: number }; message?: MensagemChatRdo };
+  return (resposta ?? {}) as { rdo?: { id: string; status?: string; latestVersion?: number }; message?: MensagemChatObra };
 }
 
 export const marcarAvisoComoLido = (empresaId: string, obraId: string, rdoId: string, versao: number, status: StatusAviso) =>
@@ -164,30 +164,31 @@ export const registrarAparelhoNaCentral = (pushToken: string) => escreverCentral
 export const reenviarRdoDoDiario = (empresaId: string, obraId: string, rdoId: string) =>
   escreverCentral({ action: 'resubmit_rdo', companyId: empresaId, workId: obraId, rdoId });
 
-export interface MensagemChatRdo {
+export interface MensagemChatObra {
   id: string; authorUid: string; authorName: string; kind: 'text' | 'audio';
-  text: string; audioSeconds: number; createdAt: string;
+  text: string; audioSeconds: number; rdoId: string; rdoLabel: string; createdAt: string;
 }
+export interface ConversaChatObra { uid: string; name: string; lastAt: string; lastKind: string; lastText: string; lastAuthorUid: string }
 
-/** Chat do RDO (avaliador ↔ executante): texto e áudio gravado, sem transcrição. */
-export function criarApiChatRdo(empresaId: string, obraId: string, rdoId: string) {
-  const base = { companyId: empresaId, workId: obraId, rdoId };
+/** Chat da obra (executante ↔ avaliador): texto e áudio gravado, sem transcrição, com vínculo opcional a relatório. */
+export function criarApiChatObra(empresaId: string, obraId: string) {
+  const base = { companyId: empresaId, workId: obraId };
+  const enviar = async (corpo: Record<string, unknown>) => {
+    const r = await escreverCentral({ action: 'send_chat_message', ...base, ...corpo });
+    if (!r.message) throw new Error('Não foi possível enviar a mensagem.');
+    return r.message;
+  };
   return {
-    listar: async (signal?: AbortSignal) => {
-      const r = await lerCentral<{ messages: MensagemChatRdo[]; open: boolean }>('list_rdo_messages', base, signal);
-      return { messages: r.messages, open: r.open };
+    conversas: async (signal?: AbortSignal) => {
+      const r = await lerCentral<{ moderator: boolean; threads: ConversaChatObra[] }>('list_chat_threads', base, signal);
+      return { moderator: r.moderator, threads: r.threads };
     },
-    enviarTexto: async (text: string) => {
-      const r = await escreverCentral({ action: 'send_rdo_message', ...base, text });
-      if (!r.message) throw new Error('Não foi possível enviar a mensagem.');
-      return r.message;
-    },
-    enviarAudio: async (audioDataUrl: string, audioSeconds: number) => {
-      const r = await escreverCentral({ action: 'send_rdo_message', ...base, audioDataUrl, audioSeconds });
-      if (!r.message) throw new Error('Não foi possível enviar o áudio.');
-      return r.message;
-    },
-    baixarAudio: async (messageId: string) =>
-      (await lerCentral<{ dataUrl: string }>('get_rdo_message_audio', { ...base, messageId })).dataUrl,
+    listar: async (conversa: string, signal?: AbortSignal) =>
+      (await lerCentral<{ messages: MensagemChatObra[] }>('list_chat_messages', { ...base, threadUid: conversa }, signal)).messages,
+    enviarTexto: (conversa: string, text: string, rdoId?: string) => enviar({ threadUid: conversa, text, rdoId }),
+    enviarAudio: (conversa: string, audioDataUrl: string, audioSeconds: number, rdoId?: string) =>
+      enviar({ threadUid: conversa, audioDataUrl, audioSeconds, rdoId }),
+    baixarAudio: async (conversa: string, messageId: string) =>
+      (await lerCentral<{ dataUrl: string }>('get_chat_audio', { ...base, threadUid: conversa, messageId })).dataUrl,
   };
 }
