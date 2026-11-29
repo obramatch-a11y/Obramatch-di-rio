@@ -1,12 +1,12 @@
 import { comprimirFoto } from '../lib/comprimirFoto';
 import { useEffect, useMemo, useState } from 'react';
-import ChatRdo from './ChatRdo';
+import ChatObra from './ChatObra';
 import { ArrowLeft, Camera, CheckCircle2, ClipboardList, Loader2, Undo2 } from 'lucide-react';
 import { auth } from '../firebase';
 import { useApp } from '../context/AppContext';
 import { corrigirDiarioDeOrigem, localizarDiarioDeOrigem } from '../lib/origemDiario';
 import {
-  aceitarRdoDaCentral, criarApiChatRdo, detalharRdoDaCentral, devolverRdoDaCentral, fotoRdoDaCentral, listarRdosDaCentral,
+  aceitarRdoDaCentral, criarApiChatObra, detalharRdoDaCentral, devolverRdoDaCentral, fotoRdoDaCentral, listarRdosDaCentral,
   marcarAvisoComoLido, reenviarRdoDaCentral, reenviarRdoDoDiario,
   type DetalheRdoCentral, type RdoDaCentral, type RdoParaCentral,
 } from '../lib/central';
@@ -44,10 +44,10 @@ export default function RelatoriosEmpresa({ obra, rdoInicial, onVoltar }: { obra
   const [processando, setProcessando] = useState(false);
   const [mensagem, setMensagem] = useState('');
   const meuUid = auth.currentUser?.uid ?? '';
-  const apiChat = useMemo(
-    () => (aberto ? criarApiChatRdo(empresa.empresaId, empresa.obraId, aberto) : null),
-    [aberto, empresa.empresaId, empresa.obraId],
-  );
+  const apiChat = useMemo(() => criarApiChatObra(empresa.empresaId, empresa.obraId), [empresa.empresaId, empresa.obraId]);
+  const rotuloRdo = (r: { data?: string; submittedByName?: string }) =>
+    `RDO ${(r.data ?? '').split('-').reverse().join('/')}${r.submittedByName ? ` · ${r.submittedByName}` : ''}`.trim();
+
   const { obras: minhasObras } = useApp();
   const [detalhe, setDetalhe] = useState<DetalheRdoCentral | null>(null);
   const [erroDetalhe, setErroDetalhe] = useState('');
@@ -333,14 +333,17 @@ export default function RelatoriosEmpresa({ obra, rdoInicial, onVoltar }: { obra
                     </div>
                   </section>
                 )}
-                {apiChat && meuUid && detalhe.rdo.status !== 'finalized_without_review' && (
-                  <ChatRdo api={apiChat} meuUid={meuUid} chaveLocal={`${empresa.empresaId}:${empresa.obraId}:${aberto}`} />
-                )}
               </>
             )}
           </section>
         )}
       </main>
+      {meuUid && (
+        <ChatObra api={apiChat} meuUid={meuUid} chaveLocal={`${empresa.empresaId}:${empresa.obraId}`}
+          relatorios={(rdos ?? []).map((r) => ({ id: r.id, label: rotuloRdo(r) }))}
+          relatorioAtual={detalhe ? { id: detalhe.rdo.id, label: rotuloRdo(detalhe.rdo), autorUid: detalhe.rdo.submittedBy, autorNome: detalhe.rdo.submittedByName } : null}
+          onAbrirRelatorio={(id) => setAberto(id)} />
+      )}
     </div>
   );
 }

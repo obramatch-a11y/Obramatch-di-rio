@@ -14,6 +14,7 @@ import NovaObraModal from './NovaObraModal';
 import PlanoUsoCard from './PlanoUsoCard';
 import GravarAgora from './GravarAgora';
 import RelatoriosEmpresa from './RelatoriosEmpresa';
+import ChatEmpresaInicio from './ChatEmpresaInicio';
 import AvisosEmpresa, { type AvisoComObra } from './AvisosEmpresa';
 import LigarAvisos from './LigarAvisos';
 import { adicionarFotosPendentes, listarFotosPendentes, removerFotoPendente, limparFotosPendentes, guardarAudioPendente } from '../lib/fotoPendente';
@@ -439,6 +440,7 @@ export default function Dashboard() {
           </aside>
         </div>
       )}
+      <ChatEmpresaInicio obras={obrasEmpresa} meuUid={user?.uid ?? ''} />
     </div>
   );
 }
