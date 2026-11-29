@@ -333,6 +333,9 @@ export default function RelatoriosEmpresa({ obra, rdoInicial, onVoltar }: { obra
                     </div>
                   </section>
                 )}
+                {apiChat && meuUid && detalhe.rdo.status !== 'finalized_without_review' && (
+                  <ChatRdo api={apiChat} meuUid={meuUid} chaveLocal={`${empresa.empresaId}:${empresa.obraId}:${aberto}`} />
+                )}
               </>
             )}
           </section>
